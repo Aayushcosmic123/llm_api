@@ -1,0 +1,102 @@
+
+from typing import Annotated
+
+from uuid import uuid4
+
+from fastapi import FastAPI, Depends
+
+app = FastAPI()
+
+
+class MockProvider:
+
+    def __init__(self):
+
+        self.id = str(uuid4())
+
+        print("Creating provider:", self.id)
+
+
+def get_provider() -> MockProvider:
+
+    return MockProvider()
+
+
+ProviderDep = Annotated[
+    MockProvider,
+    Depends(get_provider)
+]
+
+
+FreshProviderDep = Annotated[
+    MockProvider,
+    Depends(get_provider, use_cache=False)
+]
+
+
+class ChatService:
+
+    def __init__(self, provider: MockProvider):
+
+        self.provider = provider
+
+
+def get_chat_service(
+    provider: ProviderDep
+) -> ChatService:
+
+    print("Creating ChatService")
+
+    return ChatService(provider)
+
+
+ChatServiceDep = Annotated[
+    ChatService,
+    Depends(get_chat_service)
+]
+
+
+@app.get("/cached")
+def cached(
+
+    provider: ProviderDep,
+
+    service: ChatServiceDep
+
+):
+
+    return {
+
+        "provider_id": provider.id,
+
+        "service_provider_id": service.provider.id,
+
+        "same_object": provider is service.provider
+
+    }
+
+
+@app.get("/uncached")
+def uncached(
+
+    a: ProviderDep,
+
+    b: FreshProviderDep,
+
+    c: ProviderDep
+
+):
+
+    return {
+
+        "a": a.id,
+
+        "b": b.id,
+
+        "c": c.id,
+
+        "a_is_b": a is b,
+
+        "a_is_c": a is c
+
+    }
